@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JS Play - Online Compiler</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.44.0/min/vs/loader.min.js"></script>
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a; /* tailwind slate-900 */
+        }
+        .font-mono {
+            font-family: 'Fira Code', monospace;
+        }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 10px;
+            height: 10px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b; /* tailwind slate-800 */
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569; /* tailwind slate-600 */
+            border-radius: 5px;
+            border: 2px solid #1e293b;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b; /* tailwind slate-500 */
+        }
+
+        /* Editor container */
+        #editor-container {
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+
+        /* Mobile Visibility */
+        @media (max-width: 1023px) {
+            .mobile-hide { display: none !important; }
+        }
+
+        /* AI Chat Markdown Styles */
+        .ai-message pre {
+            background-color: #020617; /* slate-950 */
+            padding: 0.75rem;
+            border-radius: 0.375rem;
+            overflow-x: auto;
+            margin: 0.5rem 0;
+            border: 1px solid #1e293b;
+        }
+        .ai-message code {
+            font-family: 'Fira Code', monospace;
+            color: #e2e8f0;
+        }
+        .ai-message p { margin-bottom: 0.5rem; }
+        .ai-message p:last-child { margin-bottom: 0; }
+    </style>
+</head>
+<body class="text-slate-100 h-screen flex flex-col overflow-hidden relative">
+
+    <!-- Header Section -->
+    <header class="bg-slate-950 border-b border-slate-800 flex items-center justify-between px-4 sm:px-6 py-3 flex-shrink-0">
+        <div class="flex items-center gap-3">
+            <div class="w-8 h-8 bg-yellow-400 text-slate-900 font-bold rounded flex items-center justify-center text-sm shadow-[0_0_15px_rgba(250,204,21,0.3)]">JS</div>
+            <h1 class="text-lg font-semibold tracking-wide text-slate-200 hidden sm:block">Playground</h1>
+        </div>
+        <div class="flex items-center gap-4">
+            <button id="open-ai-btn" class="bg-indigo-600/20 text-indigo-400 hover:bg-indigo-600/30 border border-indigo-500/30 px-3 sm:px-4 py-2 rounded-md font-medium transition-all duration-200 text-sm flex items-center gap-2 shadow-[0_0_10px_rgba(79,70,229,0.2)]">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                    <path d="M6 12.5a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 0 1h-3a.5.5 0 0 1-.5-.5ZM3 8.062C3 6.76 4.235 5.765 5.53 5.889a5.23 5.23 0 0 1 3.92-3.462c-.286-.851-.021-1.782.686-2.316.68-.512 1.636-.454 2.186.233.524.656.452 1.564-.17 2.13a5.242 5.242 0 0 1 1.705 4.398c1.233-.082 2.378.85 2.378 2.129 0 1.137-.923 2.05-2.064 2.05H2.064C.923 11 0 10.087 0 8.95c0-1.127.89-2.029 2.008-2.051a6.66 6.66 0 0 1 .992-.837ZM2.064 10H14.15c.57 0 1.064-.47 1.064-1.05 0-.543-.448-1.025-1.03-1.05l-.348-.014-.146-.33a4.241 4.241 0 0 0-2.42-2.181l-.36-.123.111-.368c.253-.842-.142-1.703-.9-1.954-.726-.242-1.488.163-1.724.872l-.126.377-.384-.078a4.238 4.238 0 0 0-3.14 1.15l-.265.26-.307-.156C3.218 5.093 2.247 5.617 2 6.626l-.066.27-.272.046C.936 7.067 0 7.828 0 8.95 0 9.53.493 10 1.064 10h1z"/>
+                </svg>
+                <span class="hidden sm:inline">Ask AI</span>
+            </button>
+            <span class="text-xs text-slate-500 hidden md:inline-block">
+                Press <kbd class="bg-slate-800 px-1.5 py-0.5 rounded border border-slate-700 font-mono text-slate-300">Ctrl</kbd> + <kbd class="bg-slate-800 px-1.5 py-0.5 rounded border border-slate-700 font-mono text-slate-300">Enter</kbd> to run
+            </span>
+            <button id="run-btn" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 sm:px-6 py-2 rounded-md font-medium transition-all duration-200 shadow-[0_0_15px_rgba(5,150,105,0.4)] hover:shadow-[0_0_20px_rgba(5,150,105,0.6)] flex items-center gap-2 active:scale-95">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                    <path d="m11.596 8.697-6.363 3.692c-.54.313-1.233-.066-1.233-.697V4.308c0-.63.692-1.01 1.233-.696l6.363 3.692a.802.802 0 0 1 0 1.393z"/>
+                </svg>
+                Run Code
+            </button>
+        </div>
+    </header>
+
+    <!-- Mobile Tabs (Visible only < lg) -->
+    <div class="flex lg:hidden bg-slate-950 border-b border-slate-800 flex-shrink-0">
+        <button id="tab-editor" class="flex-1 py-3 text-sm font-medium text-yellow-500 border-b-2 border-yellow-500 transition-colors">Editor</button>
+        <button id="tab-console" class="flex-1 py-3 text-sm font-medium text-slate-400 border-b-2 border-transparent transition-colors">Console</button>
+    </div>
+
+    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+        
+        <!-- Editor Section (Left / Top) -->
+        <section id="section-editor" class="flex-1 flex flex-col border-b lg:border-b-0 lg:border-r border-slate-800 bg-[#0f172a] relative w-full lg:w-1/2 h-full lg:h-full">
+            <div class="bg-slate-900 text-xs text-slate-400 px-4 py-2 uppercase tracking-wider font-semibold border-b border-slate-800 flex justify-between items-center shadow-sm z-10">
+                <div class="flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" class="text-yellow-500" viewBox="0 0 16 16">
+                        <path d="M4 0h5.293A1 1 0 0 1 10 .293L13.707 4a1 1 0 0 1 .293.707V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2zm5.5 1.5v2a1 1 0 0 0 1 1h2l-3-3zM3 2v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5h-2A2 2 0 0 1 9 2.5v-2H4a1 1 0 0 0-1 1z"/>
+                    </svg>
+                    <span>main.js</span>
+                </div>
+            </div>
+            
+            <div id="editor-container" class="flex-1 w-full h-full overflow-hidden bg-[#0f172a] relative">
+                <!-- Monaco Editor will mount here -->
+            </div>
+        </section>
+
+        <!-- Console Section (Right / Bottom) -->
+        <section id="section-console" class="flex-1 flex flex-col bg-slate-900 w-full lg:w-1/2 h-full lg:h-full relative mobile-hide">
+            <div class="bg-slate-900 text-xs text-slate-400 px-4 py-2 uppercase tracking-wider font-semibold border-b border-slate-800 flex justify-between items-center shadow-sm z-10">
+                <div class="flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" class="text-slate-300" viewBox="0 0 16 16">
+                        <path d="M2 2a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2zm10-1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1z"/>
+                        <path d="M6 5a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 0 1h-3A.5.5 0 0 1 6 5zM5.5 7a.5.5 0 0 0 0 1h5a.5.5 0 0 0 0-1h-5zm0 2a.5.5 0 0 0 0 1h5a.5.5 0 0 0 0-1h-5zm0 2a.5.5 0 0 0 0 1h5a.5.5 0 0 0 0-1h-5z"/>
+                    </svg>
+                    <span>Console Output</span>
+                </div>
+                <button id="clear-btn" class="hover:text-white transition-colors flex items-center gap-1 bg-slate-800 hover:bg-slate-700 px-2 py-1 rounded">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="currentColor" viewBox="0 0 16 16">
+                        <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0V6a.5.5 0 0 0-.5-.5"/>
+                        <path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1v1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4H4.118zM2.5 3h11V2h-11v1z"/>
+                    </svg>
+                    Clear
+                </button>
+            </div>
+            <div id="console-output" class="flex-1 overflow-y-auto bg-slate-900/50 p-2 pb-10">
+                <!-- Console messages will appear here -->
+            </div>
+        </section>
+    </main>
+
+    <!-- AI Assistant Sidebar Overlay (Mobile) / Slide-over (Desktop) -->
+    <div id="ai-backdrop" class="fixed inset-0 bg-black/50 z-40 hidden opacity-0 transition-opacity duration-300"></div>
+    <aside id="ai-sidebar" class="fixed inset-y-0 right-0 z-50 w-full sm:w-[400px] bg-[#0f172a] border-l border-slate-800 transform translate-x-full transition-transform duration-300 flex flex-col shadow-2xl">
+        <!-- AI Header -->
+        <div class="flex items-center justify-between p-4 border-b border-slate-800 bg-slate-950">
+            <div class="flex items-center gap-3 text-indigo-400">
+                <div class="w-8 h-8 rounded bg-indigo-500/20 flex items-center justify-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                        <path d="M6 12.5a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 0 1h-3a.5.5 0 0 1-.5-.5ZM3 8.062C3 6.76 4.235 5.765 5.53 5.889a5.23 5.23 0 0 1 3.92-3.462c-.286-.851-.021-1.782.686-2.316.68-.512 1.636-.454 2.186.233.524.656.452 1.564-.17 2.13a5.242 5.242 0 0 1 1.705 4.398c1.233-.082 2.378.85 2.378 2.129 0 1.137-.923 2.05-2.064 2.05H2.064C.923 11 0 10.087 0 8.95c0-1.127.89-2.029 2.008-2.051a6.66 6.66 0 0 1 .992-.837Z"/>
+                    </svg>
+                </div>
+                <div>
+                    <h2 class="font-semibold text-slate-200 text-sm">JS AI Assistant</h2>
+                    <p class="text-[10px] text-slate-500">Powered by Gemini</p>
+                </div>
+            </div>
+            <button id="close-ai-btn" class="text-slate-400 hover:text-white hover:bg-slate-800 p-2 rounded transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                    <path d="M2.146 2.854a.5.5 0 1 1 .708-.708L8 7.293l5.146-5.147a.5.5 0 0 1 .708.708L8.707 8l5.147 5.146a.5.5 0 0 1-.708.708L8 8.707l-5.146 5.147a.5.5 0 0 1-.708-.708L7.293 8 2.146 2.854Z"/>
+                </svg>
+            </button>
+        </div>
+        
+        <!-- Chat History -->
+        <div id="ai-chat-history" class="flex-1 overflow-y-auto p-4 space-y-4 bg-[#0f172a]">
+            <!-- Welcome Message -->
+            <div class="flex gap-3">
+                <div class="w-8 h-8 rounded bg-indigo-500/20 flex-shrink-0 flex items-center justify-center text-indigo-400 mt-1">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16"><path d="M6 12.5a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 0 1h-3a.5.5 0 0 1-.5-.5Z"/></svg>
+                </div>
+                <div class="bg-slate-800 border border-slate-700 rounded-lg rounded-tl-none p-3 text-sm text-slate-300 ai-message shadow-sm">
+                    <p>Hello! I'm your AI assistant. I automatically see the code currently written in your editor.</p>
+                    <p>Ask me to explain concepts, find bugs, or suggest improvements!</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Input Area -->
+        <div class="p-4 border-t border-slate-800 bg-slate-950 shrink-0">
+            <form id="ai-form" class="flex gap-2">
+                <input type="text" id="ai-input" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all placeholder-slate-500" placeholder="Ask about your code..." autocomplete="off">
+                <button type="submit" id="ai-send-btn" class="bg-indigo-600 hover:bg-indigo-500 px-4 py-2 rounded-lg text-white text-sm font-medium transition-all shadow-[0_0_10px_rgba(79,70,229,0.3)] hover:shadow-[0_0_15px_rgba(79,70,229,0.5)] flex items-center justify-center min-w-[60px]">
+                    Send
+                </button>
+            </form>
+        </div>
+    </aside>
+
+    <script>
+        // DOM Elements
+        const runBtn = document.getElementById('run-btn');
+        const clearBtn = document.getElementById('clear-btn');
+        const consoleOutput = document.getElementById('console-output');
+
+        // Store original console methods
+        const originalConsole = {
+            log: console.log,
+            error: console.error,
+            warn: console.warn,
+            info: console.info
+        };
+
+        // Helper to escape HTML to prevent XSS in console
+        function escapeHTML(str) {
+            if (typeof str !== 'string') return str;
+            return str.replace(/[&<>'"]/g, 
+                tag => ({
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    "'": '&#39;',
+                    '"': '&quot;'
+                }[tag])
+            );
+        }
+
+        // Custom function to render console output in our UI
+        function printToConsole(type, args) {
+            const msg = Array.from(args).map(arg => {
+                if (typeof arg === 'undefined') return 'undefined';
+                if (arg === null) return 'null';
+                if (arg instanceof Error) {
+                    let errStr = arg.stack || arg.toString();
+                    // Clean up stack trace to hide internal compiler frames and make it user-friendly
+                    errStr = errStr.split('\n')
+                        .filter(line => 
+                            !line.includes('executeCode') && 
+                            !line.includes('AsyncFunction') && 
+                            !line.includes('new Function') && 
+                            !line.includes('HTMLButtonElement') &&
+                            !line.includes('blob:')
+                        )
+                        .join('\n');
+                    
+                    // If filtering out app details leaves us with nothing (e.g., standard SyntaxErrors), fallback to the string msg
+                    return errStr.trim() === '' ? arg.toString() : errStr;
+                }
+                if (typeof arg === 'object') {
+                    try { return JSON.stringify(arg, null, 2); } 
+                    catch (e) { return String(arg); }
+                }
+                return String(arg);
+            }).join(' ');
+
+            const div = document.createElement('div');
+            
+            // Determine styling based on log type
+            let colorClass = 'text-slate-300';
+            let bgClass = 'hover:bg-slate-800/30';
+            let icon = '<span class="text-slate-500 mr-2 flex-shrink-0 select-none">›</span>';
+
+            if (type === 'error') {
+                colorClass = 'text-red-400';
+                bgClass = 'bg-red-950/20 border-l-2 border-red-500';
+                icon = '<span class="text-red-500 mr-2 flex-shrink-0 select-none">✖</span>';
+            } else if (type === 'warn') {
+                colorClass = 'text-yellow-400';
+                bgClass = 'bg-yellow-950/20 border-l-2 border-yellow-500';
+                icon = '<span class="text-yellow-500 mr-2 flex-shrink-0 select-none">⚠</span>';
+            } else if (type === 'info') {
+                colorClass = 'text-blue-400';
+                bgClass = 'hover:bg-slate-800/30 border-l-2 border-blue-500';
+                icon = '<span class="text-blue-500 mr-2 flex-shrink-0 select-none">ℹ</span>';
+            } else {
+                // standard log
+                div.classList.add('border-l-2', 'border-transparent'); 
+            }
+
+            div.className = `p-2 mb-1 rounded-r-md border-b border-slate-800/50 font-mono text-sm whitespace-pre-wrap flex items-start transition-colors break-words ${colorClass} ${bgClass}`;
+            div.innerHTML = `${icon}<span class="flex-1 font-mono">${escapeHTML(msg)}</span>`;
+            
+            consoleOutput.appendChild(div);
+            // Auto-scroll to bottom
+            consoleOutput.scrollTop = consoleOutput.scrollHeight;
+        }
+
+        // Override global console methods to route to our UI
+        console.log = function() { printToConsole('log', arguments); originalConsole.log.apply(console, arguments); };
+        console.error = function() { printToConsole('error', arguments); originalConsole.error.apply(console, arguments); };
+        console.warn = function() { printToConsole('warn', arguments); originalConsole.warn.apply(console, arguments); };
+        console.info = function() { printToConsole('info', arguments); originalConsole.info.apply(console, arguments); };
+
+        // Catch unhandled global errors
+        window.onerror = function(message, source, lineno, colno, error) {
+            if (error) {
+                console.error(error);
+            } else {
+                console.error(`${message} (Line: ${lineno})`);
+            }
+            return true; // Prevents default browser error output in some cases
+        };
+
+        // Clear Console
+        function clearConsole() {
+            consoleOutput.innerHTML = '';
+            originalConsole.log("Console cleared.");
+        }
+
+        // Run Code Execution Function
+        async function executeCode() {
+            const code = window.codeEditor ? window.codeEditor.getValue() : '';
+            clearConsole();
+            
+            try {
+                // Extracting AsyncFunction constructor safely 
+                // This allows the user to run "top-level await" inside the compiler seamlessly
+                const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
+                
+                // We keep "use strict"; on the SAME line as the code
+                // This ensures that error traces perfectly map to the editor's actual line numbers (no off-by-one offsets)
+                const run = new AsyncFunction(`"use strict"; ${code}`);
+                await run();
+            } catch (error) {
+                console.error(error);
+            }
+        }
+
+        // Button Event Listeners
+        runBtn.addEventListener('click', executeCode);
+        clearBtn.addEventListener('click', clearConsole);
+
+        // Initialize Monaco Editor for powerful Auto-fill / Intellisense
+        require.config({ paths: { 'vs': 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.44.0/min/vs' }});
+        require(['vs/editor/editor.main'], function() {
+            // Define custom theme to match Tailwind slate-900 background
+            monaco.editor.defineTheme('slateDark', {
+                base: 'vs-dark',
+                inherit: true,
+                rules: [],
+                colors: {
+                    'editor.background': '#0f172a',
+                    'editor.lineHighlightBackground': '#1e293b'
+                }
+            });
+
+            window.codeEditor = monaco.editor.create(document.getElementById('editor-container'), {
+                value: `// Welcome to JS Playground!\n// Write some code and click "Run Code" or press Ctrl+Enter\n\nconst numbers = [1, 2, 3, 4, 5];\nconst doubled = numbers.map(n => n * 2);\n\nconsole.log("Original numbers:", numbers);\nconsole.log("Doubled numbers:", doubled);\n\n// Try typing 'Math.' or 'console.' below to see auto-fill in action!\n`,
+                language: 'javascript',
+                theme: 'slateDark',
+                automaticLayout: true, // makes it fully responsive
+                minimap: { enabled: false },
+                fontSize: 14,
+                fontFamily: "'Fira Code', monospace",
+                padding: { top: 16 }
+            });
+
+            // Add Ctrl+Enter shortcut within Monaco editor
+            window.codeEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, function() {
+                executeCode();
+            });
+        });
+
+        const tabEditor = document.getElementById('tab-editor');
+        const tabConsole = document.getElementById('tab-console');
+        const sectionEditor = document.getElementById('section-editor');
+        const sectionConsole = document.getElementById('section-console');
+
+        function switchTab(tab) {
+            if (tab === 'editor') {
+                tabEditor.classList.replace('text-slate-400', 'text-yellow-500');
+                tabEditor.classList.replace('border-transparent', 'border-yellow-500');
+                tabConsole.classList.replace('text-yellow-500', 'text-slate-400');
+                tabConsole.classList.replace('border-yellow-500', 'border-transparent');
+                
+                sectionEditor.classList.remove('mobile-hide');
+                sectionConsole.classList.add('mobile-hide');
+            } else {
+                tabConsole.classList.replace('text-slate-400', 'text-yellow-500');
+                tabConsole.classList.replace('border-transparent', 'border-yellow-500');
+                tabEditor.classList.replace('text-yellow-500', 'text-slate-400');
+                tabEditor.classList.replace('border-yellow-500', 'border-transparent');
+                
+                sectionConsole.classList.remove('mobile-hide');
+                sectionEditor.classList.add('mobile-hide');
+            }
+        }
+
+        tabEditor.addEventListener('click', () => switchTab('editor'));
+        tabConsole.addEventListener('click', () => switchTab('console'));
+
+        const openAiBtn = document.getElementById('open-ai-btn');
+        const closeAiBtn = document.getElementById('close-ai-btn');
+        const aiSidebar = document.getElementById('ai-sidebar');
+        const aiBackdrop = document.getElementById('ai-backdrop');
+        const aiForm = document.getElementById('ai-form');
+        const aiInput = document.getElementById('ai-input');
+        const aiChatHistory = document.getElementById('ai-chat-history');
+        const aiSendBtn = document.getElementById('ai-send-btn');
+
+        let chatContext = [];
+
+        function toggleSidebar(show) {
+            if (show) {
+                aiSidebar.classList.remove('translate-x-full');
+                aiBackdrop.classList.remove('hidden');
+                setTimeout(() => aiBackdrop.classList.remove('opacity-0'), 10);
+                setTimeout(() => aiInput.focus(), 300);
+            } else {
+                aiSidebar.classList.add('translate-x-full');
+                aiBackdrop.classList.add('opacity-0');
+                setTimeout(() => aiBackdrop.classList.add('hidden'), 300);
+            }
+        }
+
+        openAiBtn.addEventListener('click', () => toggleSidebar(true));
+        closeAiBtn.addEventListener('click', () => toggleSidebar(false));
+        aiBackdrop.addEventListener('click', () => toggleSidebar(false));
+
+        function parseAIMarkdown(text) {
+            let html = text
+                .replace(/\`\`\`(?:javascript|js|html|css)?\n([\s\S]*?)\`\`\`/g, '<pre><code>$1</code></pre>')
+                .replace(/`([^`]+)`/g, '<code class="bg-slate-800 text-yellow-400 px-1.5 py-0.5 rounded text-xs">$1</code>')
+                .replace(/\*\*([^\*]+)\*\*/g, '<strong>$1</strong>')
+                .replace(/\n\n/g, '</p><p>')
+                .replace(/\n/g, '<br>');
+            return `<p>${html}</p>`;
+        }
+
+        function addMessageToChat(role, content) {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'flex gap-3 ' + (role === 'user' ? 'flex-row-reverse' : '');
+            
+            const icon = role === 'user' 
+                ? `<div class="w-8 h-8 rounded-full bg-slate-700 flex-shrink-0 flex items-center justify-center text-slate-300 mt-1 shadow-sm"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16"><path d="M11 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/><path fill-rule="evenodd" d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8zm8-7a7 7 0 0 0-5.468 11.37C3.242 11.226 4.805 10 8 10s4.757 1.225 5.468 2.37A7 7 0 0 0 8 1z"/></svg></div>`
+                : `<div class="w-8 h-8 rounded bg-indigo-500/20 flex-shrink-0 flex items-center justify-center text-indigo-400 mt-1 shadow-sm"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16"><path d="M6 12.5a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 0 1h-3a.5.5 0 0 1-.5-.5Z"/></svg></div>`;
+            
+            const msgClass = role === 'user' 
+                ? 'bg-indigo-600 text-white rounded-lg rounded-tr-none' 
+                : 'bg-slate-800 border border-slate-700 text-slate-300 rounded-lg rounded-tl-none ai-message';
+
+            wrapper.innerHTML = `
+                ${icon}
+                <div class="${msgClass} p-3 text-sm shadow-sm max-w-[85%] overflow-hidden">
+                    ${role === 'user' ? escapeHTML(content) : parseAIMarkdown(content)}
+                </div>
+            `;
+            
+            aiChatHistory.appendChild(wrapper);
+            aiChatHistory.scrollTop = aiChatHistory.scrollHeight;
+        }
+
+        function addLoadingIndicator() {
+            const wrapper = document.createElement('div');
+            wrapper.id = 'ai-loading';
+            wrapper.className = 'flex gap-3';
+            wrapper.innerHTML = `
+                <div class="w-8 h-8 rounded bg-indigo-500/20 flex-shrink-0 flex items-center justify-center text-indigo-400 mt-1 shadow-sm">
+                    <svg class="animate-spin" xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                </div>
+                <div class="bg-slate-800 border border-slate-700 rounded-lg rounded-tl-none p-3 text-sm text-slate-400 flex items-center gap-1 shadow-sm">
+                    <span class="animate-pulse">Thinking</span><span class="animate-pulse delay-75">.</span><span class="animate-pulse delay-150">.</span><span class="animate-pulse delay-300">.</span>
+                </div>
+            `;
+            aiChatHistory.appendChild(wrapper);
+            aiChatHistory.scrollTop = aiChatHistory.scrollHeight;
+        }
+
+        function removeLoadingIndicator() {
+            const loading = document.getElementById('ai-loading');
+            if (loading) loading.remove();
+        }
+
+        aiForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const text = aiInput.value.trim();
+            if (!text) return;
+
+            aiInput.value = '';
+            addMessageToChat('user', text);
+            addLoadingIndicator();
+            aiSendBtn.disabled = true;
+            aiSendBtn.classList.add('opacity-50', 'cursor-not-allowed');
+
+            try {
+                const apiKey = ""; 
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+                
+                const currentCode = window.codeEditor ? window.codeEditor.getValue() : '';
+                const systemPrompt = "You are a helpful JavaScript coding assistant embedded within an online compiler. The user's current code is:\n```javascript\n" + currentCode + "\n```\nAnswer their questions about the code, help them debug, or write new functionality. Keep responses concise and use markdown formatting.";
+
+                const payload = {
+                    contents: [
+                        ...chatContext,
+                        { role: "user", parts: [{ text: text }] }
+                    ],
+                    systemInstruction: { parts: [{ text: systemPrompt }] }
+                };
+
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                removeLoadingIndicator();
+                
+                const result = await response.json();
+                
+                if (result.candidates && result.candidates.length > 0) {
+                    const botResponse = result.candidates[0].content.parts[0].text;
+                    addMessageToChat('model', botResponse);
+                    
+                    chatContext.push({ role: "user", parts: [{ text: text }] });
+                    chatContext.push(result.candidates[0].content);
+                } else {
+                    addMessageToChat('model', "I encountered an error processing that response.");
+                }
+
+            } catch (error) {
+                removeLoadingIndicator();
+                addMessageToChat('model', "Sorry, I couldn't connect to the AI service. Please try again.");
+                console.error(error);
+            } finally {
+                aiSendBtn.disabled = false;
+                aiSendBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                aiInput.focus();
+            }
+        });
+    </script>
+</body>
+</html>
