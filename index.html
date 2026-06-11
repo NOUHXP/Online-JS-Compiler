@@ -487,6 +487,7 @@
 
             let result = null;
             let success = false;
+            let lastError = null;
             
             // Implement Exponential Backoff for API stability
             const delays = [1000, 2000, 4000, 8000, 16000];
@@ -511,6 +512,7 @@
                     break; // Success, exit retry loop
                     
                 } catch (error) {
+                    lastError = error;
                     if (i < delays.length) {
                         // Wait before retrying
                         await new Promise(res => setTimeout(res, delays[i]));
@@ -521,13 +523,23 @@
             removeLoadingIndicator();
 
             if (success && result && result.candidates && result.candidates.length > 0) {
-                const botResponse = result.candidates[0].content.parts[0].text;
-                addMessageToChat('model', botResponse);
+                const candidate = result.candidates[0];
                 
-                chatContext.push({ role: "user", parts: [{ text: text }] });
-                chatContext.push({ role: "model", parts: [{ text: botResponse }] });
+                // Ensure content actually exists (safeguard against safety filters emptying content)
+                if (candidate.content && candidate.content.parts && candidate.content.parts.length > 0) {
+                    const botResponse = candidate.content.parts[0].text;
+                    addMessageToChat('model', botResponse);
+                    
+                    chatContext.push({ role: "user", parts: [{ text: text }] });
+                    chatContext.push({ role: "model", parts: [{ text: botResponse }] });
+                } else {
+                    addMessageToChat('model', `The response was blocked or returned empty. Reason: ${candidate.finishReason || 'Unknown'}`);
+                }
             } else {
-                addMessageToChat('model', "Sorry, I couldn't connect to the AI service after several attempts. Please check your connection and try again.");
+                // Highly robust error reporting for users
+                const errorMsg = lastError ? lastError.message : (result?.error?.message || "An unknown network or API issue occurred.");
+                addMessageToChat('model', `**Error connecting to AI:** ${errorMsg}\n\nPlease try sending your message again.`);
+                console.error("AI Assistant Error:", lastError || result);
             }
 
             aiSendBtn.disabled = false;
