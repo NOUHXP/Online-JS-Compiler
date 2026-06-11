@@ -187,6 +187,8 @@
     </aside>
 
     <script>
+        const apiKey = "";
+        
         // DOM Elements
         const runBtn = document.getElementById('run-btn');
         const clearBtn = document.getElementById('clear-btn');
@@ -471,7 +473,6 @@
             aiSendBtn.disabled = true;
             aiSendBtn.classList.add('opacity-50', 'cursor-not-allowed');
 
-            const apiKey = ""; 
             const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
             
             const currentCode = window.codeEditor ? window.codeEditor.getValue() : '';
