@@ -471,50 +471,68 @@
             aiSendBtn.disabled = true;
             aiSendBtn.classList.add('opacity-50', 'cursor-not-allowed');
 
-            try {
-                const apiKey = ""; 
-                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
-                
-                const currentCode = window.codeEditor ? window.codeEditor.getValue() : '';
-                const systemPrompt = "You are a helpful JavaScript coding assistant embedded within an online compiler. The user's current code is:\n```javascript\n" + currentCode + "\n```\nAnswer their questions about the code, help them debug, or write new functionality. Keep responses concise and use markdown formatting.";
+            const apiKey = ""; 
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            
+            const currentCode = window.codeEditor ? window.codeEditor.getValue() : '';
+            const systemPrompt = "You are a helpful JavaScript coding assistant embedded within an online compiler. The user's current code is:\n```javascript\n" + currentCode + "\n```\nAnswer their questions about the code, help them debug, or write new functionality. Keep responses concise and use markdown formatting.";
 
-                const payload = {
-                    contents: [
-                        ...chatContext,
-                        { role: "user", parts: [{ text: text }] }
-                    ],
-                    systemInstruction: { parts: [{ text: systemPrompt }] }
-                };
+            const payload = {
+                contents: [
+                    ...chatContext,
+                    { role: "user", parts: [{ text: text }] }
+                ],
+                systemInstruction: { parts: [{ text: systemPrompt }] }
+            };
 
-                const response = await fetch(apiUrl, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-                
-                removeLoadingIndicator();
-                
-                const result = await response.json();
-                
-                if (result.candidates && result.candidates.length > 0) {
-                    const botResponse = result.candidates[0].content.parts[0].text;
-                    addMessageToChat('model', botResponse);
+            let result = null;
+            let success = false;
+            
+            // Implement Exponential Backoff for API stability
+            const delays = [1000, 2000, 4000, 8000, 16000];
+
+            for (let i = 0; i <= delays.length; i++) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
                     
-                    chatContext.push({ role: "user", parts: [{ text: text }] });
-                    chatContext.push(result.candidates[0].content);
-                } else {
-                    addMessageToChat('model', "I encountered an error processing that response.");
+                    const data = await response.json();
+                    
+                    // Throw error if API responds with a non-200 code to trigger a retry
+                    if (!response.ok) {
+                        throw new Error(data.error?.message || `HTTP error ${response.status}`);
+                    }
+                    
+                    result = data;
+                    success = true;
+                    break; // Success, exit retry loop
+                    
+                } catch (error) {
+                    if (i < delays.length) {
+                        // Wait before retrying
+                        await new Promise(res => setTimeout(res, delays[i]));
+                    }
                 }
-
-            } catch (error) {
-                removeLoadingIndicator();
-                addMessageToChat('model', "Sorry, I couldn't connect to the AI service. Please try again.");
-                console.error(error);
-            } finally {
-                aiSendBtn.disabled = false;
-                aiSendBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-                aiInput.focus();
             }
+
+            removeLoadingIndicator();
+
+            if (success && result && result.candidates && result.candidates.length > 0) {
+                const botResponse = result.candidates[0].content.parts[0].text;
+                addMessageToChat('model', botResponse);
+                
+                chatContext.push({ role: "user", parts: [{ text: text }] });
+                chatContext.push({ role: "model", parts: [{ text: botResponse }] });
+            } else {
+                addMessageToChat('model', "Sorry, I couldn't connect to the AI service after several attempts. Please check your connection and try again.");
+            }
+
+            aiSendBtn.disabled = false;
+            aiSendBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            aiInput.focus();
         });
     </script>
 </body>
